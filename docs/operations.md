@@ -63,7 +63,9 @@ Use one running replica per entry. Omit services with a false
 `com.centurylinklabs.watchtower.enable`, `com.nickfedor.watchtower.enable`
 or `lookout.enable` label. An explicitly listed excluded service fails
 closed. Existing pins, local builds without registry digests and ambiguous
-digest matches may need separate management.
+digest matches may need separate management. Monitor mode accepts any matching
+repository digest for the running image. Deployment requires an unambiguous
+rollback digest. A missing Compose tag matches only an explicit `latest` policy.
 
 ## Results and recovery
 
