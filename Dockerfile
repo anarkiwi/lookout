@@ -16,6 +16,10 @@ FROM scratch AS binary
 COPY --from=build /lookout /lookout
 
 FROM binary AS monitor
+LABEL org.opencontainers.image.title="Lookout" \
+      org.opencontainers.image.description="Socket-free OCI registry monitor for policy-controlled Docker Compose updates" \
+      org.opencontainers.image.source="https://github.com/anarkiwi/lookout" \
+      org.opencontainers.image.licenses="Apache-2.0"
 COPY --from=source /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 USER 65532:65532
 ENTRYPOINT ["/lookout","monitor"]

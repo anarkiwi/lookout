@@ -95,3 +95,18 @@ Back up data independently and keep irreversible migrations out of automatic
 updates. Digest overrides are passed via stdin. A later ordinary Compose
 recreation can restore the original tag. Reconcile approved versions in
 your configuration management system before redeployment.
+
+## Publish the monitor
+
+The manual GitHub Actions workflow **Publish Docker Hub monitor** runs on
+`main`. Create the public Docker Hub repository `anarkiwi/lookout` and
+store a write-capable token in the repository Actions secret
+`DOCKERHUB_TOKEN`. Set the Actions variable `DOCKERHUB_USERNAME` if
+the token owner differs from `anarkiwi`. Use a fresh X.Y.Z version.
+The workflow tests the release, pushes amd64 and arm64 variants with
+version and full commit SHA tags, then records the index digest in the
+run summary. It leaves `latest` untouched.
+
+Pull the reviewed digest with `docker pull anarkiwi/lookout@sha256:…`
+and use that exact reference in the image ID recording step. Build the host
+binary from the matching commit. Never mount the socket into the monitor.
