@@ -101,7 +101,7 @@ your configuration management system before redeployment.
 The manual GitHub Actions workflow **Publish Docker Hub monitor** runs on
 `main`. Create the public Docker Hub repository `anarkiwi/lookout` and
 store a write-capable token in the repository Actions secret
-`DOCKERHUB_TOKEN`. Set the Actions variable `DOCKERHUB_USERNAME` if
+`DOCKERHUB_TOKEN`. Set the Actions secret `DOCKER_USERNAME` if
 the token owner differs from `anarkiwi`. Use a fresh X.Y.Z version.
 The workflow tests the release, pushes amd64 and arm64 variants with
 version and full commit SHA tags, then records the index digest in the
