@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+umask 077
+PATH=/usr/local/bin:/usr/bin:/bin
+export PATH
+cd /etc/lookout
+state=/var/lib/lookout
+case "${1-plan}" in
+    plan|apply) action=${1-plan} ;;
+    *) echo 'usage: lookout-run [plan|apply]' >&2; exit 2 ;;
+esac
+image=$(cat monitor.id)
+batch=$(mktemp "$state/batch.XXXXXX")
+trap 'rm "$batch"' EXIT
+lookout targets policy.json |
+    docker run --pull never --rm -i --read-only --cap-drop ALL \
+        --security-opt no-new-privileges --pids-limit 64 --memory 128m \
+        "$image" >"$batch"
+lookout "$action" policy.json "$state" <"$batch"
