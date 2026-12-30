@@ -53,7 +53,7 @@ func TestComposeCurrent(t *testing.T) {
 	a := compose{}
 	for _, repo := range []string{"nginx", "library/nginx", "docker.io/nginx", "index.docker.io/library/nginx"} {
 		t.Setenv("REPO", repo)
-		if d, err := a.Current(t.Context(), s); err != nil || d != testPin {
+		if d, err := a.Current(t.Context(), s, testPin); err != nil || d != testPin {
 			t.Fatalf("%s: %s, %v", repo, d, err)
 		}
 	}
@@ -67,14 +67,14 @@ func TestComposeCurrent(t *testing.T) {
 	} {
 		t.Run(tc.key, func(t *testing.T) {
 			t.Setenv(tc.key, tc.value)
-			if d, err := a.Current(t.Context(), s); err == nil || d != "" {
+			if d, err := a.Current(t.Context(), s, testPin); err == nil || d != "" {
 				t.Fatalf("accepted %q", tc.value)
 			}
 		})
 	}
 	s.Mode = "monitor"
 	t.Setenv("HEALTH", "")
-	if _, err := a.Current(t.Context(), s); err != nil {
+	if _, err := a.Current(t.Context(), s, testPin); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -136,5 +136,32 @@ func TestComposeRefusesUnsafeDeploy(t *testing.T) {
 				t.Fatalf("unexpected recreation: %v", err)
 			}
 		})
+	}
+}
+
+func TestMonitorAliases(t *testing.T) {
+	s := fakeCompose(t)
+	s.Image = "docker.io/library/nginx:latest"
+	t.Setenv("CONFIG_IMAGE", "nginx")
+	t.Setenv("IMAGE", "nginx:latest")
+	t.Setenv("ALSO", `,"nginx@`+baseDigest+`","nginx@`+newDigest+`"`)
+	a := compose{}
+	if _, err := a.Current(t.Context(), s, testPin); err == nil {
+		t.Fatal("ambiguous rollback accepted")
+	}
+	s.Mode = "monitor"
+	for _, d := range []string{testPin, baseDigest, newDigest} {
+		if got, err := a.Current(t.Context(), s, d); err != nil || got != d {
+			t.Fatalf("%s: %s %v", d, got, err)
+		}
+	}
+	t.Setenv("IMAGE", "nginx")
+	unknown := "sha256:" + strings.Repeat("c", 64)
+	if got, err := a.Current(t.Context(), s, unknown); err != nil || got == unknown {
+		t.Fatal(got, err)
+	}
+	s.Image = "docker.io/library/nginx:stable"
+	if _, err := a.Current(t.Context(), s, testPin); err == nil {
+		t.Fatal("implicit tag matched stable")
 	}
 }

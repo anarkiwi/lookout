@@ -31,6 +31,11 @@ func canonicalRef(ref string) string {
 	return ref
 }
 
+func matchesTag(ref, tagged string) bool {
+	image := canonicalRef(ref)
+	return image == canonicalRef(tagged) || image+":latest" == canonicalRef(tagged)
+}
+
 type serviceConfig struct {
 	Image       string
 	Labels      map[string]string
@@ -100,7 +105,7 @@ func managedInstance(ctx context.Context, s Service, allowMissing bool) (instanc
 	labels := c.Config.Labels
 	ref := canonicalRef(c.Config.Image)
 	repo, digest, pinned := strings.Cut(ref, "@")
-	matches := ref == canonicalRef(s.Image) || (pinned && repo == canonicalRef(repository(s.Image)) && digestPattern.MatchString(digest))
+	matches := matchesTag(ref, s.Image) || (pinned && repo == canonicalRef(repository(s.Image)) && digestPattern.MatchString(digest))
 	if !matches || !c.Config.allowed() || labels["com.docker.compose.project"] != s.Project ||
 		labels["com.docker.compose.service"] != s.Name || strings.EqualFold(labels["com.docker.compose.oneoff"], "true") {
 		return zero, errors.New("container is unmanaged, excluded or has an unexpected image")
@@ -108,7 +113,7 @@ func managedInstance(ctx context.Context, s Service, allowMissing bool) (instanc
 	return c, nil
 }
 
-func runningDigest(ctx context.Context, s Service, verify bool) (string, error) {
+func runningDigest(ctx context.Context, s Service, verify bool, candidate string) (string, error) {
 	c, err := managedInstance(ctx, s, false)
 	if err != nil {
 		return "", err
@@ -127,7 +132,10 @@ func runningDigest(ctx context.Context, s Service, verify bool) (string, error) 
 		if repo != canonicalRef(repository(s.Image)) || !digestPattern.MatchString(digest) || (pin != "" && pin != digest) {
 			continue
 		}
-		if found != "" && found != digest {
+		if !verify && digest == candidate {
+			return digest, nil
+		}
+		if verify && found != "" && found != digest {
 			return "", errors.New("ambiguous image digests")
 		}
 		found = digest
@@ -149,19 +157,19 @@ func trustedConfig(ctx context.Context, s Service) (serviceConfig, error) {
 		return zero, err
 	}
 	c, ok := cfg.Services[s.Name]
-	if !ok || !c.allowed() || canonicalRef(c.Image) != canonicalRef(s.Image) {
+	if !ok || !c.allowed() || !matchesTag(c.Image, s.Image) {
 		return zero, errors.New("compose service is missing, excluded or has an unexpected image")
 	}
 	return c, nil
 }
 
-func (compose) Current(ctx context.Context, s Service) (string, error) {
+func (compose) Current(ctx context.Context, s Service, candidate string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(s.Timeout)*time.Second)
 	defer cancel()
 	if _, err := trustedConfig(ctx, s); err != nil {
 		return "", err
 	}
-	return runningDigest(ctx, s, s.Mode != "monitor")
+	return runningDigest(ctx, s, s.Mode != "monitor", candidate)
 }
 
 func prepareDeployment(ctx context.Context, s Service, digest string) error {
@@ -218,7 +226,7 @@ func (compose) Deploy(ctx context.Context, s Service, digest string) error {
 			return fmt.Errorf("service probe: %w", err)
 		}
 	}
-	actual, err := runningDigest(ctx, s, true)
+	actual, err := runningDigest(ctx, s, true, "")
 	if err != nil {
 		return err
 	}

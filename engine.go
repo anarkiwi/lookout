@@ -10,7 +10,7 @@ import (
 var errPreflight = errors.New("preflight failed")
 
 type adapter interface {
-	Current(context.Context, Service) (string, error)
+	Current(context.Context, Service, string) (string, error)
 	Deploy(context.Context, Service, string) error
 }
 type record struct {
@@ -49,7 +49,7 @@ func (e engine) process(ctx context.Context, s Service, d string, apply bool) (s
 	if r.Previous != "" {
 		return "pending", errors.New("run recover first")
 	}
-	old, err := e.Current(ctx, s)
+	old, err := e.Current(ctx, s, d)
 	if err != nil {
 		return "inspection_failed", err
 	}

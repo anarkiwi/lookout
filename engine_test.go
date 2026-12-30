@@ -23,7 +23,7 @@ type fakeEngine struct {
 	failure, rollback error
 }
 
-func (f *fakeEngine) Current(context.Context, Service) (string, error) { return f.running, nil }
+func (f *fakeEngine) Current(context.Context, Service, string) (string, error) { return f.running, nil }
 func (f *fakeEngine) Deploy(_ context.Context, _ Service, d string) error {
 	f.calls = append(f.calls, d)
 	if d == newDigest && f.failure != nil {
