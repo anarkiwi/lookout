@@ -1,0 +1,9 @@
+[
+  {
+    "name": "web",
+    "project": "demo",
+    "file": "/etc/demo/compose.yaml",
+    "image": "docker.io/library/nginx:stable",
+    "mode": "monitor"
+  }
+]

@@ -1,0 +1,23 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Format, vet and test
+        run: docker build --target test .
+      - name: Build monitor and both Linux binaries
+        run: |
+          docker build -t lookout .
+          docker build --target binary --output . .
+          docker build --platform linux/arm64 --target binary --output .cache/arm64 .
+      - name: Check socket-free monitor
+        run: echo '[]' | docker run --rm -i --read-only --network none --cap-drop ALL lookout
+      - name: Exercise isolated Compose update and rollback
+        run: sh tests/compose.sh
